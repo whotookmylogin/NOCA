@@ -77,10 +77,12 @@ def main():
 
         # Run a single process for packaged executables. Uvicorn worker mode
         # can recursively spawn PyInstaller children and leave the port unbound.
+        host = os.getenv("BROWSER_HOST", "0.0.0.0")
+        port = int(os.getenv("BROWSER_PORT", "8001"))
         uvicorn.run(
             app,
-            host="0.0.0.0",
-            port=8001,
+            host=host,
+            port=port,
             log_level="info",
             ws="websockets",
             ws_max_size=1024 * 1024 * 1024,

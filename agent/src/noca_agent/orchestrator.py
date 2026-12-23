@@ -19,7 +19,8 @@ from pydantic_ai import RunUsage
 from pydantic_ai.exceptions import UsageLimitExceeded
 
 from .audit import redact
-from .clients import ServiceClients, ServiceError, operation_finished
+from .clients import ServiceClients, ServiceError
+from .task_command import task_command_supported, operation_finished
 from .compaction import referenced_archives
 from .ledger import NOTE as LEDGER_NOTE, dependencies, ledger
 from .config import Settings
@@ -615,6 +616,22 @@ class Orchestrator:
             return None
         return LOW_BUDGET_NOTICE.format(**budget)
 
+    def _execution_environment(self) -> str:
+        parts = []
+        if self.execution_context:
+            parts.append(self.execution_context)
+        if not task_command_supported():
+            parts.append(
+                "local_task_command_available: false. task_command, local_command, and local_file "
+                "write/mkdir are unavailable on this host OS; assign shell and file work to "
+                "terminal_use using the target terminal tool."
+            )
+        if not self.settings.transfer.enabled:
+            parts.append(
+                "transfer_artifact_available: false. Do not plan transfer_artifact or transfer_status."
+            )
+        return " ".join(parts)
+
     def _context(self, role="planner", step_id=None):
         """Role-specific view. Executors get evidence detail for their dependencies;
         the assessor keeps full observations of current-plan steps it may cite."""
@@ -622,7 +639,7 @@ class Orchestrator:
         steps = {**self.step_definitions,
                  **{s.id: s.model_dump(exclude={"reuse"}) for s in (self.plan.steps if self.plan else [])}}
         return {
-            "execution_environment": self.execution_context,
+            "execution_environment": self._execution_environment(),
             **({"action_budget": {**budget, "note": ACTION_BUDGET_NOTE}} if (budget := self._budget()) else {}),
             "responses": self.responses,
             "recovery_reviewed_steps": self.reviewed_interruptions,

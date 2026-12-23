@@ -42,15 +42,17 @@ def main():
         from main import app
 
         tls_kwargs = uvicorn_tls_kwargs()
+        host = os.getenv("TERMINAL_HOST", "0.0.0.0")
+        port = int(os.getenv("TERMINAL_PORT", "8002"))
         scheme = "https" if tls_kwargs else "http"
-        logger.info("Starting Terminal Use service on %s://0.0.0.0:8002...", scheme)
+        logger.info("Starting Terminal Use service on %s://%s:%s...", scheme, host, port)
 
         # Run a single process for packaged executables. Uvicorn worker mode
         # can recursively spawn PyInstaller children.
         uvicorn.run(
             app,
-            host="0.0.0.0",
-            port=8002,
+            host=host,
+            port=port,
             log_level="info",
             ws="websockets",
             ws_max_size=1024 * 1024 * 1024,

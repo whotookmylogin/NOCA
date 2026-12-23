@@ -157,7 +157,10 @@ def _runtime_filesystem(descriptor: int) -> str | None:
 
 def read_runtime_file(path: str | Path) -> bytes:
     """Read an owned private file, requiring a memory filesystem on Linux."""
-    path = Path(path).absolute()
+    try:
+        path = Path(os.path.realpath(path))
+    except OSError:
+        raise _error("credential_access_denied") from None
     try:
         for parent in (path, *path.parents):
             if parent.is_symlink():
