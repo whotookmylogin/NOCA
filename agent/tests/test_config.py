@@ -303,6 +303,23 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class HostRunnerConfigurationTests(unittest.TestCase):
+    def test_transfer_enabled_defaults_true_and_can_disable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            path.write_text(VALID + "\n[transfer]\nenabled = false\n")
+            settings = load_settings(path, environ={})
+            self.assertFalse(settings.transfer.enabled)
+            path.write_text(VALID)
+            settings = load_settings(path, environ={})
+            self.assertTrue(settings.transfer.enabled)
+
+    def test_router_alias_recognizes_loopback_router_url(self):
+        from noca_agent.config import _router_alias
+        alias = _router_alias({"base_url": "http://127.0.0.1:8090/v1", "model": "noca/general"})
+        self.assertEqual(alias, "noca/general")
+
+
 class ReviewConfigurationTests(unittest.TestCase):
     def test_optional_model_parameters_and_explicit_token_limits(self):
         from noca_agent.config import ModelSettings

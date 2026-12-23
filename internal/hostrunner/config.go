@@ -40,6 +40,8 @@ type PrepareOptions struct {
 	MCPRegistryFile   string
 	AgentBin          string
 	RequestTimeoutSec float64
+	// VMRegistryPath overrides ~/.noca/vms.yaml (used by unit tests).
+	VMRegistryPath string
 }
 
 // Settings is persisted non-secret host runner metadata.
@@ -98,7 +100,7 @@ func Prepare(opts PrepareOptions) (*Settings, error) {
 		return nil, err
 	}
 
-	target, err := resolveTarget(layout, strings.TrimSpace(opts.Target))
+	target, err := resolveTarget(layout, strings.TrimSpace(opts.Target), opts.VMRegistryPath)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +169,7 @@ func Prepare(opts PrepareOptions) (*Settings, error) {
 	return settings, nil
 }
 
-func resolveTarget(layout *Layout, target string) (targetResolution, error) {
+func resolveTarget(layout *Layout, target, vmRegistryPath string) (targetResolution, error) {
 	if target == "source" || target == "" && sourceControllersReady(layout) {
 		name := "source"
 		if target != "" {
@@ -185,7 +187,12 @@ func resolveTarget(layout *Layout, target string) (targetResolution, error) {
 		}, nil
 	}
 
-	store := vm.NewStore(config.VMsPath())
+	var store *vm.Store
+	if vmRegistryPath != "" {
+		store = vm.NewFileStore(vmRegistryPath)
+	} else {
+		store = vm.NewStore(config.VMsPath())
+	}
 	records, err := store.List()
 	if err != nil {
 		return targetResolution{}, fmt.Errorf("load vm registry: %w", err)

@@ -36,8 +36,7 @@ func TestPrepareSourceTargetWritesTransferDisabledConfig(t *testing.T) {
 	}
 
 	agentBin := filepath.Join(t.TempDir(), "noca-agent")
-	if err := os.WriteFile(agentBin, []byte("#!/bin/sh
-"), 0o755); err != nil {
+	if err := os.WriteFile(agentBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -78,7 +77,8 @@ func TestPrepareKindLocalForcesLoopback(t *testing.T) {
 	t.Setenv("HOME", home)
 	root := filepath.Join(home, "host-agent")
 	t.Setenv("NOCA_HOST_AGENT_DIR", root)
-	store := vm.NewFileStore(filepath.Join(home, ".noca", "vms.yaml"))
+	vmPath := filepath.Join(home, ".noca", "vms.yaml")
+	store := vm.NewFileStore(vmPath)
 	now := time.Now().UTC()
 	record := vm.Record{
 		ID:               "studio",
@@ -106,14 +106,14 @@ func TestPrepareKindLocalForcesLoopback(t *testing.T) {
 		t.Fatal(err)
 	}
 	agentBin := filepath.Join(t.TempDir(), "noca-agent")
-	if err := os.WriteFile(agentBin, []byte("#!/bin/sh
-"), 0o755); err != nil {
+	if err := os.WriteFile(agentBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	settings, err := hostrunner.Prepare(hostrunner.PrepareOptions{
-		RootDir:  root,
-		Target:   "studio",
-		AgentBin: agentBin,
+		RootDir:        root,
+		Target:         "studio",
+		VMRegistryPath: vmPath,
+		AgentBin:       agentBin,
 		DefaultModel: hostrunner.RoleModel{
 			Model:   "qwen4-35b-a3b",
 			BaseURL: "http://127.0.0.1:8080/v1",
@@ -144,11 +144,11 @@ func TestPrepareUseRouterRendersRouterModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	routerYAML := `routes:
-  noca/general:
+  "noca/general":
     provider: local
     model: qwen4-35b-a3b
     timeout: 60
-  noca/planning:
+  "noca/planning":
     provider: local
     model: inkling-2-mini
     timeout: 60
@@ -168,6 +168,9 @@ providers:
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Dir(layout.ControllerCAPath()), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(layout.ControllerCAPath(), []byte(material.CACertificate), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -175,8 +178,7 @@ providers:
 		t.Fatal(err)
 	}
 	agentBin := filepath.Join(t.TempDir(), "noca-agent")
-	if err := os.WriteFile(agentBin, []byte("#!/bin/sh
-"), 0o755); err != nil {
+	if err := os.WriteFile(agentBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	_, err = hostrunner.Prepare(hostrunner.PrepareOptions{RootDir: root, Target: "source", UseRouter: true, AgentBin: agentBin})
@@ -190,8 +192,7 @@ providers:
 	text := string(configBytes)
 	for _, want := range []string{"noca/general", "noca/planning", "http://127.0.0.1:8090/v1", "local:qwen4-35b-a3b", "local:inkling-2-mini"} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("config missing %q:
-%s", want, text)
+			t.Fatalf("config missing %q:\n%s", want, text)
 		}
 	}
 }

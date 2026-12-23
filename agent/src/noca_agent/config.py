@@ -22,6 +22,10 @@ from .compatibility import ModelCompatibility, compatibility
 PREFIX = "NOCA_AGENT_"
 ROLES = ("default", "planner", "computer_use", "browser_use", "terminal_use", "vision")
 _ROUTER_URL = "http://host.openshell.internal:8090/v1"
+_ROUTER_URLS = frozenset({
+    _ROUTER_URL,
+    "http://127.0.0.1:8090/v1",
+})
 _OVERRIDE_FIELDS = ("coordinate_scale", "flat_actions", "constrained_planner_schema",
                     "repair_json_arguments", "parallel_tool_calls", "force_tool_calls", "omit_tool_patterns")
 
@@ -200,6 +204,7 @@ class ParserSettings(SettingsModel):
 
 
 class TransferSettings(SettingsModel):
+    enabled: bool = True
     relay_socket: Path = Path("/sandbox/.noca/mcp/relay/socket")
 
 
@@ -443,7 +448,7 @@ def _apply_sandbox_models(settings: Settings, overrides: dict, env_keys: set[str
                 valid = name in _OVERRIDE_FIELDS and type(value) is bool
             if not valid:
                 raise ConfigurationError("Invalid sandbox model compatibility setting")
-        if model is None or model.base_url != _ROUTER_URL or model.profile_model != profile:
+        if model is None or model.base_url.rstrip("/") not in _ROUTER_URLS or model.profile_model != profile:
             settings._inactive_overrides[role] = profile
             continue
         for name in _OVERRIDE_FIELDS:
@@ -460,7 +465,7 @@ def _model_tables(data: dict):
 
 def _router_alias(model: dict) -> str | None:
     url, alias = model.get("base_url"), model.get("model")
-    if isinstance(url, str) and url.rstrip("/") == _ROUTER_URL and isinstance(alias, str):
+    if isinstance(url, str) and url.rstrip("/") in _ROUTER_URLS and isinstance(alias, str):
         return alias.strip()
     return None
 

@@ -72,15 +72,16 @@ func TestHostPrepareWarningWritesStderrOnly(t *testing.T) {
 }
 
 func TestHostCommandsDoNotReuseConflictingPersistentFlags(t *testing.T) {
-	visit := func(cmd *cobra.Command) {
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
 		for _, child := range cmd.Commands() {
 			if child.Name() == "stop" && cmd.Name() == "host" {
 				if child.PersistentFlags().Lookup("root") != nil {
 					t.Fatalf("host stop should not define its own persistent root flag")
 				}
 			}
-			visit(child)
+			walk(child)
 		}
 	}
-	visit(hostCmd)
+	walk(hostCmd)
 }

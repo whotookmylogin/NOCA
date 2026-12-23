@@ -68,6 +68,7 @@ from .mcp_relay_protocol import RelayError
 from .interaction_models import Action
 from .visual_tools import select_artifact, visual_tools
 from .profiles import PROFILE_INSTRUCTIONS, profile_instructions, profile_tools
+from .task_command import task_command_supported
 from .tool_schemas import (PatternFreeJsonSchemaTransformer, PatternFreeTaggedUnionTransformer,
                            TaggedUnionJsonSchemaTransformer)
 
@@ -994,7 +995,14 @@ async def execute_step(
         elif compat.flat_actions is None and needs_flat_actions(selected_model.model_name):
             flat.append(FlatActionSchema())
         toolsets, search_capabilities = mcp_tools(settings, on_event=hooks.emit)
-        guidance = profile_instructions(profile, scale)
+        local_tools = task_command_supported()
+        transfer_tools = settings.transfer.enabled
+        guidance = profile_instructions(
+            profile,
+            scale,
+            include_local_tools=local_tools,
+            include_transfer_tools=transfer_tools,
+        )
         if profile == "computer_use" and compat.verify_in_place:
             guidance += (
                 "\nRespect the requested action count across the entire task. After a desktop change, "
@@ -1012,7 +1020,10 @@ async def execute_step(
             selected_model,
             instructions=guidance + assigned_instructions(assigned) + server_summary(settings),
             toolsets=toolsets,
-            tools=[*profile_tools(profile, clients, workspace), inspect_image, step_details,
+            tools=[*profile_tools(profile, clients, workspace,
+                                  include_local_tools=local_tools,
+                                  include_transfer_tools=transfer_tools),
+                   inspect_image, step_details,
                    recall_context,  # Existing archives remain usable when new compaction is disabled.
                    *(visual_tools(hooks.observations, scale) if profile == "computer_use" else [])],
             output_type=[

@@ -34,6 +34,11 @@ type ServiceTLSMaterial struct {
 	ServerPrivateKey  string
 }
 
+// GenerateServiceTLSMaterial issues a private CA and server certificate for HTTPS controller access.
+func GenerateServiceTLSMaterial(host string, now time.Time) (*ServiceTLSMaterial, error) {
+	return generateServiceTLSMaterial(host, now)
+}
+
 func generateServiceTLSMaterial(host string, now time.Time) (*ServiceTLSMaterial, error) {
 	host = strings.TrimSpace(host)
 	if host == "" {

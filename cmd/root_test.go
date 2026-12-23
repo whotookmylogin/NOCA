@@ -16,7 +16,7 @@ import (
 func TestRootCommandHasSubcommands(t *testing.T) {
 	expected := []string{
 		"version", "login", "logout", "status", "upgrade",
-		"task", "sandbox", "router", "actions", "vm", "agent-skill", "tui", "mcp",
+		"task", "sandbox", "router", "actions", "vm", "host", "agent-skill", "tui", "mcp",
 	}
 	names := make(map[string]bool)
 	for _, c := range rootCmd.Commands() {

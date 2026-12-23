@@ -9,12 +9,18 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import stat
 import sys
 
 from .clients import ServiceError
 
 OUTPUT_LIMIT = 1024 * 1024  # Per stream, retained in tool history.
+
+
+def task_command_supported() -> bool:
+    """Return True only on Linux architectures where Landlock+seccomp write guard is available."""
+    return sys.platform == "linux" and platform.machine() in ("x86_64", "aarch64")
 
 
 def task_workspace(identity: Path) -> Path:

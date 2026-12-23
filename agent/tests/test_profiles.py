@@ -18,7 +18,7 @@ from pydantic_ai import ModelRetry, Tool
 from noca_agent.clients import ServiceClients
 from noca_agent.config import load_settings, TransferSettings
 from noca_agent.profiles import PROFILE_INSTRUCTIONS, profile_instructions, profile_tools
-from noca_agent.task_command import prepare_workspace
+from noca_agent.task_command import prepare_workspace, task_command_supported
 from test_config import VALID
 
 
@@ -73,6 +73,28 @@ class ProfileTests(unittest.IsolatedAsyncioTestCase):
             send.assert_awaited_once_with(self.settings, self.identity, "call-1",
                                           "upload", "input.bin", "input.bin", False, None)
             self.assertEqual(result["state"], "completed")
+
+    async def test_terminal_tools_can_omit_local_and_transfer_on_host_os(self):
+        names = {f.__name__ for f in profile_tools(
+            "terminal_use", self.clients, self.identity,
+            include_local_tools=False, include_transfer_tools=False,
+        )}
+        self.assertEqual(names, {"terminal", "wait"})
+        comp = {f.__name__ for f in profile_tools(
+            "computer_use", self.clients, self.identity, include_transfer_tools=False,
+        )}
+        self.assertEqual(comp, {"computer", "computer_action", "accessibility", "wait"})
+        instructions = profile_instructions("terminal_use", include_local_tools=False)
+        self.assertIn("unavailable on this host", instructions)
+        self.assertNotIn("Use task_command for agent-side", instructions)
+
+    async def test_darwin_disables_local_terminal_tools_by_default(self):
+        with patch("noca_agent.profiles.task_command_supported", return_value=False):
+            names = {f.__name__ for f in profile_tools("terminal_use", self.clients, self.identity)}
+            self.assertEqual(names, {"terminal", "transfer_artifact", "transfer_status", "wait"})
+
+    def test_task_command_supported_is_linux_only(self):
+        self.assertEqual(task_command_supported(), sys.platform == "linux" and os.uname().machine in ("x86_64", "aarch64"))
 
     async def test_only_explicit_profile_tools_are_exposed(self):
         self.assertEqual(
